@@ -1,19 +1,20 @@
 <?php
 include('connexion.php');
 
-if(isset($_POST['ajouter_presc'])){
-    $id_presc = $_POST['id_prescription'];
-    $posologie = $_POST['posologie'];
-    $id_visite = $_POST['id_visite'];
-    $id_medoc = $_POST['id_medicament'];
+$message = "";
 
-    $sql = "INSERT INTO prescription (id_prescription, posologie, id_visite, id_medicament) 
-            VALUES ('$id_presc', '$posologie', '$id_visite', '$id_medoc')";
+if(isset($_POST['enregistrer'])){
+    $posologie = mysqli_real_escape_string($connexion, $_POST['posologie']);
+    $id_visite = $_POST['id_visite'];
+    $id_medicament = $_POST['id_medicament'];
+
+    $sql = "INSERT INTO prescription (posologie, id_visite, id_medicament) 
+            VALUES ('$posologie', '$id_visite', '$id_medicament')";
     
     if(mysqli_query($connexion, $sql)){
-        echo "<div class='alert alert-success m-2'>Prescription ajoutée !</div>";
+        $message = "<div class='alert alert-success border-0 shadow-sm'><i class='bi bi-check-circle-fill me-2'></i>Prescription ajoutée !</div>";
     } else {
-        echo "<div class='alert alert-danger m-2'>Erreur : " . mysqli_error($connexion) . "</div>";
+        $message = "<div class='alert alert-danger border-0 shadow-sm'>Erreur : " . mysqli_error($connexion) . "</div>";
     }
 }
 ?>
@@ -22,65 +23,80 @@ if(isset($_POST['ajouter_presc'])){
 <html lang="fr">
 <head>
     <meta charset="UTF-8">
-    <title>Ajouter une Prescription</title>
+    <title>Nouvelle Prescription | Cabinet Pro</title>
     <link rel="stylesheet" href="css/bootstrap.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+    <style>
+        body { background-color: #f8fbff; padding-top: 90px; }
+        .card { border: none; border-radius: 15px; }
+        .form-control, .form-select { border-radius: 8px; padding: 12px; }
+    </style>
 </head>
-<body class="bg-light">
-    <div class="container mt-5">
+<body>
+    <header class="fixed-top shadow-sm">
+        <?php include('menu.php'); ?>
+    </header>
+
+    <main class="container">
         <div class="row justify-content-center">
-            <div class="col-md-8">
-                <div class="card shadow">
-                    <div class="card-header bg-info text-white">
-                        <h4 class="mb-0">Nouvelle Prescription</h4>
+            <div class="col-lg-7">
+                <?php echo $message; ?>
+
+                <div class="card shadow-lg">
+                    <div class="card-header bg-white border-0 pt-4 text-center">
+                        <i class="bi bi-file-earmark-medical text-primary fs-1"></i>
+                        <h3 class="fw-bold">Rédiger une Prescription</h3>
                     </div>
-                    <div class="card-body">
-                        <form method="POST">
-                            <div class="mb-3">
-                                <label class="form-label">ID Prescription</label>
-                                <input type="number" name="id_prescription" class="form-control" required>
-                            </div>
 
-                            <div class="mb-3">
-                                <label class="form-label">Sélectionner la Visite (ID - Date)</label>
+                    <div class="card-body p-4">
+                        <form method="POST" action="">
+                            
+                            <div class="mb-4">
+                                <label class="form-label fw-bold">Sélectionner la Visite</label>
                                 <select name="id_visite" class="form-select" required>
+                                    <option value="" disabled selected>Choisir la visite...</option>
                                     <?php
-                                    // On récupère les visites pour les lier 
-                                    $res = mysqli_query($connexion, "SELECT id_visite, dateVisite FROM visite");
-                                    while($row = mysqli_fetch_assoc($res)){
-                                        echo "<option value='".$row['id_visite']."'>Visite n°".$row['id_visite']." du ".$row['dateVisite']."</option>";
+                                    // Requête pour voir la date, le nom du patient et le nom du docteur
+                                    $sqlV = "SELECT v.id_visite, v.datevisite, p.nom as p_nom, d.nom as d_nom 
+                                             FROM visite v 
+                                             JOIN patient p ON v.id_patient = p.id_patient 
+                                             JOIN docteur d ON v.id_docteur = d.id_docteur 
+                                             ORDER BY v.datevisite DESC";
+                                    $resV = mysqli_query($connexion, $sqlV);
+                                    while($v = mysqli_fetch_assoc($resV)) {
+                                        echo "<option value='".$v['id_visite']."'>".$v['datevisite']." - Patient: ".$v['p_nom']." (Dr ".$v['d_nom'].")</option>";
                                     }
                                     ?>
                                 </select>
                             </div>
 
-                            <div class="mb-3">
-                                <label class="form-label">Médicament</label>
+                            <div class="mb-4">
+                                <label class="form-label fw-bold">Médicament</label>
                                 <select name="id_medicament" class="form-select" required>
+                                    <option value="" disabled selected>Choisir un produit...</option>
                                     <?php
-                                    // On récupère les médicaments
-                                    $res = mysqli_query($connexion, "SELECT id_medicament, nom FROM medicament");
-                                    while($row = mysqli_fetch_assoc($res)){
-                                        echo "<option value='".$row['id_medicament']."'>".$row['nom']."</option>";
+                                    $resM = mysqli_query($connexion, "SELECT * FROM medicament ORDER BY nom ASC");
+                                    while($m = mysqli_fetch_assoc($resM)) {
+                                        echo "<option value='".$m['id_medicament']."'>".$m['nom']." (".$m['forme'].")</option>";
                                     }
                                     ?>
                                 </select>
                             </div>
 
-                            <div class="mb-3">
-                                <label class="form-label">Posologie</label>
-                                <textarea name="posologie" class="form-control" rows="3" placeholder="Ex: 1 comprimé matin et soir" required></textarea>
+                            <div class="mb-4">
+                                <label class="form-label fw-bold">Posologie (Instructions)</label>
+                                <textarea name="posologie" class="form-control" rows="3" placeholder="Ex: 1 comprimé matin et soir pendant 5 jours" required></textarea>
                             </div>
 
-                            <div class="d-flex justify-content-between">
-                                <button type="submit" name="ajouter_presc" class="btn btn-info text-white">Ajouter la prescription</button>
-                                <a href="list_prescription.php" class="btn btn-outline-secondary">Retour à la liste</a>
-                            </div>
+                            <button type="submit" name="enregistrer" class="btn btn-primary w-100 py-3 fw-bold">
+                                <i class="bi bi-plus-circle me-2"></i>Enregistrer la prescription
+                            </button>
                         </form>
                     </div>
                 </div>
             </div>
         </div>
-    </div>
+    </main>
     <script src="js/bootstrap.bundle.min.js"></script>
 </body>
 </html>
